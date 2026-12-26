@@ -1,3 +1,4 @@
+import { NC_PROPANE_AVG_PRICE, PIEDMONT_THERM_RATE } from "./ncRates";
 import type {
   ChartPoint,
   CylinderConfig,
@@ -141,6 +142,27 @@ export function checkMildWeatherSpike(
   return null;
 }
 
+
+export function propaneLeaseCosts(config: PropaneConfig): {
+  leaseCostPerDay: number;
+  leaseCostPerMonth: number;
+} {
+  const amount = Number(config.leaseAmount);
+  if (!Number.isFinite(amount) || amount <= 0 || config.leaseBilling === "own" || !config.leaseBilling) {
+    return { leaseCostPerDay: 0, leaseCostPerMonth: 0 };
+  }
+  if (config.leaseBilling === "monthly") {
+    return {
+      leaseCostPerDay: Math.round(((amount * 12) / 365) * 100) / 100,
+      leaseCostPerMonth: Math.round(amount * 100) / 100,
+    };
+  }
+  return {
+    leaseCostPerDay: Math.round((amount / 365) * 100) / 100,
+    leaseCostPerMonth: Math.round((amount / 12) * 100) / 100,
+  };
+}
+
 export function analyzePropane(
   config: PropaneConfig,
   entries: PropaneEntry[],
@@ -161,7 +183,7 @@ export function analyzePropane(
             deliveries.length) *
             100,
         ) / 100
-      : config.defaultPricePerGallon || 3.25;
+      : config.defaultPricePerGallon || NC_PROPANE_AVG_PRICE;
 
   const latest = sorted[sorted.length - 1] ?? null;
   const currentPercent = latest ? latest.percent : null;
@@ -252,8 +274,21 @@ export function analyzePropane(
         : null;
 
   const galPerWeek = galPerDay !== null ? Math.round(galPerDay * 7 * 10) / 10 : null;
-  const costPerDay =
+  const fuelCostPerDay =
     galPerDay !== null ? Math.round(galPerDay * avgPricePerGallon * 100) / 100 : null;
+  const { leaseCostPerDay, leaseCostPerMonth } = propaneLeaseCosts(config);
+  const costPerDay =
+    fuelCostPerDay !== null
+      ? Math.round((fuelCostPerDay + leaseCostPerDay) * 100) / 100
+      : leaseCostPerDay > 0
+        ? leaseCostPerDay
+        : null;
+  const effectivePricePerGallonWithLease =
+    galPerDay !== null && galPerDay > 0
+      ? Math.round((avgPricePerGallon + leaseCostPerDay / galPerDay) * 100) / 100
+      : leaseCostPerMonth > 0 && thisMonthGallons > 0
+        ? Math.round((avgPricePerGallon + leaseCostPerMonth / thisMonthGallons) * 100) / 100
+        : null;
 
   let daysTo20: number | null = null;
   let targetFillDate: string | null = null;
@@ -284,12 +319,16 @@ export function analyzePropane(
     galPerDay,
     galPerWeek,
     costPerDay,
+    fuelCostPerDay,
+    leaseCostPerDay,
+    leaseCostPerMonth,
+    effectivePricePerGallonWithLease,
     daysTo20,
     targetFillDate,
     thisMonthGallons: Math.round(thisMonthGallons * 10) / 10,
     lastMonthGallons: Math.round(lastMonthGallons * 10) / 10,
-    thisMonthSpend: Math.round(thisMonthSpend * 100) / 100,
-    lastMonthSpend: Math.round(lastMonthSpend * 100) / 100,
+    thisMonthSpend: Math.round((thisMonthSpend + leaseCostPerMonth) * 100) / 100,
+    lastMonthSpend: Math.round((lastMonthSpend + (leaseCostPerMonth > 0 && lastMonthGallons > 0 ? leaseCostPerMonth : 0)) * 100) / 100,
     totalGallonsUsed: Math.round(totalGallonsUsed * 10) / 10,
     totalSpend: Math.round(totalSpend * 100) / 100,
     chartPoints,
@@ -576,7 +615,7 @@ export function analyzeNaturalGas(
 ): NaturalGasSummary {
   const sorted = [...readings].sort((a, b) => a.date.localeCompare(b.date));
   const thermFactor = config.thermFactor > 0 ? config.thermFactor : 1.037;
-  const rate = config.ratePerUnit > 0 ? config.ratePerUnit : 1.45;
+  const rate = config.ratePerUnit > 0 ? config.ratePerUnit : PIEDMONT_THERM_RATE;
   const baseCharge = Math.max(0, config.baseCharge || 0);
 
   const currMonth = monthKey(todayStr);

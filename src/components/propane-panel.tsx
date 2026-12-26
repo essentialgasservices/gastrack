@@ -6,7 +6,8 @@ import {
   formatShortDate,
   todayIso,
 } from "@/lib/calculations";
-import type { PropaneConfig, PropaneEntry, PropaneSummary } from "@/lib/types";
+import { NC_PROPANE_AVG_LABEL } from "@/lib/ncRates";
+import type { LeaseBilling, PropaneConfig, PropaneEntry, PropaneSummary } from "@/lib/types";
 import { MildWeatherBanner, UsageChart } from "./usage-chart";
 
 interface PropanePanelProps {
@@ -37,7 +38,7 @@ export function PropanePanel({
   );
   const [gallons, setGallons] = useState("200");
   const [pricePerGallon, setPricePerGallon] = useState(
-    String(summary.avgPricePerGallon || config.defaultPricePerGallon || 3.19),
+    String(summary.avgPricePerGallon || config.defaultPricePerGallon || 3.75),
   );
   const [note, setNote] = useState("");
   const [customCap, setCustomCap] = useState(
@@ -154,6 +155,91 @@ export function PropanePanel({
             <strong>{PROPANE_REORDER_PERCENT}%</strong> so you never run dry.
           </span>
         </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">
+              Default Price ($ / gal)
+            </span>
+            <input
+              id="default-propane-price"
+              type="number"
+              min={0.1}
+              step="0.01"
+              value={config.defaultPricePerGallon}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v) && v > 0) {
+                  onConfigChange({ ...config, defaultPricePerGallon: v });
+                  setPricePerGallon(v.toFixed(2));
+                }
+              }}
+              className="mt-1 min-h-11 w-full rounded-xl border border-border bg-white px-3 text-base text-ink"
+            />
+            <span className="mt-1 block text-xs text-muted">{NC_PROPANE_AVG_LABEL}</span>
+          </label>
+
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Tank Lease Fee</span>
+            <div className="mt-1 grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  ["own", "Own tank"],
+                  ["annual", "Annual"],
+                  ["monthly", "Monthly"],
+                ] as Array<[LeaseBilling, string]>
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() =>
+                    onConfigChange({
+                      ...config,
+                      leaseBilling: id,
+                      leaseAmount: id === "own" ? 0 : config.leaseAmount,
+                    })
+                  }
+                  className={`min-h-11 rounded-xl border px-2 text-xs font-bold transition sm:text-sm ${
+                    config.leaseBilling === id
+                      ? "border-navy bg-navy text-cream"
+                      : "border-border bg-paper text-navy hover:bg-sand"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {config.leaseBilling !== "own" && (
+              <label className="mt-2 block">
+                <span className="sr-only">
+                  Lease fee amount {config.leaseBilling === "annual" ? "per year" : "per month"}
+                </span>
+                <input
+                  id="lease-fee-amount"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder={config.leaseBilling === "annual" ? "$ / year" : "$ / month"}
+                  value={config.leaseAmount || ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    onConfigChange({
+                      ...config,
+                      leaseAmount: Number.isFinite(v) && v > 0 ? v : 0,
+                    });
+                  }}
+                  className="min-h-11 w-full rounded-xl border border-border bg-white px-3 text-base text-ink"
+                />
+              </label>
+            )}
+            <span className="mt-1 block text-xs text-muted">
+              {config.leaseBilling === "own"
+                ? "Own tank — no lease fee."
+                : "Most rented tanks have a lease fee. Enter yours so it counts in your cost."}
+            </span>
+          </div>
+        </div>
+
       </section>
 
       {/* Log Gauge Check / Log Delivery Form */}
@@ -374,9 +460,11 @@ export function PropanePanel({
             {summary.costPerDay !== null ? `$${summary.costPerDay.toFixed(2)}` : "—"}
           </div>
           <div className="mt-0.5 text-xs text-muted">
-            {summary.galPerDay !== null
-              ? `${summary.galPerDay} gal/d · ${summary.galPerWeek} gal/wk`
-              : "Avg burn rate"}
+            {summary.leaseCostPerDay > 0
+              ? `Fuel ${(summary.fuelCostPerDay ?? 0).toFixed(2)} + Lease ${summary.leaseCostPerDay.toFixed(2)}/day`
+              : summary.galPerDay !== null
+                ? `${summary.galPerDay} gal/d · ${summary.galPerWeek} gal/wk`
+                : "Avg burn rate"}
           </div>
         </div>
 
@@ -386,6 +474,9 @@ export function PropanePanel({
             ${summary.thisMonthSpend.toFixed(0)}
           </div>
           <div className="mt-0.5 text-xs text-muted">
+            {summary.leaseCostPerMonth > 0
+              ? `Includes ${summary.leaseCostPerMonth.toFixed(2)} lease · `
+              : ""}
             Last mo: ${summary.lastMonthSpend.toFixed(0)} · {summary.thisMonthGallons} gal
           </div>
         </div>
@@ -395,7 +486,11 @@ export function PropanePanel({
           <div className="mt-1 font-display text-2xl font-extrabold text-orange-ink">
             ${summary.avgPricePerGallon.toFixed(2)}
           </div>
-          <div className="mt-0.5 text-xs text-muted">per gallon</div>
+          <div className="mt-0.5 text-xs text-muted">
+            {summary.effectivePricePerGallonWithLease !== null
+              ? `${summary.effectivePricePerGallonWithLease.toFixed(2)}/gal incl. lease`
+              : "per gallon"}
+          </div>
         </div>
       </section>
 

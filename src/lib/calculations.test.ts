@@ -21,6 +21,12 @@ import {
   normalizeState,
   saveState,
 } from "./storage.ts";
+import {
+  NC_PROPANE_AVG_PRICE,
+  PIEDMONT_MONTHLY_BASE,
+  PIEDMONT_THERM_RATE,
+} from "./ncRates.ts";
+import { propaneLeaseCosts } from "./calculations.ts";
 import type { ChartPoint, DailyWeather } from "./types.ts";
 
 function makeWeather(entries: Array<[string, number]>): Record<string, DailyWeather> {
@@ -364,5 +370,98 @@ describe("Clean start and sample-data migration", () => {
     assert.equal(loaded.hundredLbRefills.length, 0);
     assert.equal(loaded.meterReadings.length, 0);
     assert.equal(loaded.sampleLoaded, false);
+  });
+});
+
+describe("Propane tank lease fee", () => {
+  const baseConfig = {
+    tankCapacity: 500,
+    defaultPricePerGallon: 3.75,
+    leaseBilling: "own" as const,
+    leaseAmount: 0,
+  };
+  const entries = [
+    { id: "1", date: "2026-12-01", kind: "gauge" as const, percent: 80 },
+    { id: "2", date: "2026-12-11", kind: "gauge" as const, percent: 70 }, // 50 gal / 10d = 5 gal/day
+  ];
+
+  it("adds nothing when the homeowner owns the tank", () => {
+    const lease = propaneLeaseCosts(baseConfig);
+    assert.equal(lease.leaseCostPerDay, 0);
+    assert.equal(lease.leaseCostPerMonth, 0);
+    const summary = analyzePropane(baseConfig, entries, {}, "2026-12-11");
+    assert.equal(summary.fuelCostPerDay, Math.round(5 * 3.75 * 100) / 100);
+    assert.equal(summary.costPerDay, summary.fuelCostPerDay);
+    assert.equal(summary.leaseCostPerDay, 0);
+  });
+
+  it("spreads an annual lease across days and months", () => {
+    const config = { ...baseConfig, leaseBilling: "annual" as const, leaseAmount: 120 };
+    const lease = propaneLeaseCosts(config);
+    assert.equal(lease.leaseCostPerMonth, 10);
+    assert.equal(lease.leaseCostPerDay, Math.round((120 / 365) * 100) / 100);
+    const summary = analyzePropane(config, entries, {}, "2026-12-11");
+    assert.equal(summary.leaseCostPerDay, lease.leaseCostPerDay);
+    assert.equal(
+      summary.costPerDay,
+      Math.round(((summary.fuelCostPerDay ?? 0) + lease.leaseCostPerDay) * 100) / 100,
+    );
+    assert.ok(summary.effectivePricePerGallonWithLease !== null);
+    assert.ok(summary.effectivePricePerGallonWithLease > summary.avgPricePerGallon);
+    assert.equal(summary.thisMonthSpend, Math.round((summary.thisMonthGallons * summary.avgPricePerGallon + 10) * 100) / 100);
+  });
+
+  it("spreads a monthly lease across days", () => {
+    const config = { ...baseConfig, leaseBilling: "monthly" as const, leaseAmount: 15 };
+    const lease = propaneLeaseCosts(config);
+    assert.equal(lease.leaseCostPerMonth, 15);
+    assert.equal(lease.leaseCostPerDay, Math.round(((15 * 12) / 365) * 100) / 100);
+    const summary = analyzePropane(config, entries, {}, "2026-12-11");
+    assert.equal(summary.costPerDay, Math.round(((summary.fuelCostPerDay ?? 0) + lease.leaseCostPerDay) * 100) / 100);
+  });
+});
+
+describe("NC benchmark defaults and v1.1.1 compatibility", () => {
+  it("uses the Dec 2026 NC propane and Piedmont benchmarks", () => {
+    assert.equal(NC_PROPANE_AVG_PRICE, 3.75);
+    assert.equal(PIEDMONT_THERM_RATE, 1.9);
+    assert.equal(PIEDMONT_MONTHLY_BASE, 10);
+    const fresh = createDefaultState();
+    assert.equal(fresh.propaneConfig.defaultPricePerGallon, 3.75);
+    assert.equal(fresh.propaneConfig.leaseBilling, "own");
+    assert.equal(fresh.propaneConfig.leaseAmount, 0);
+    assert.equal(fresh.ngConfig.ratePerUnit, 1.9);
+    assert.equal(fresh.ngConfig.baseCharge, 10);
+    assert.equal(fresh.ngConfig.unit, "Therms");
+  });
+
+  it("loads v1.1.1 data, migrates old placeholder rates, and keeps a custom rate", () => {
+    const old = normalizeState({
+      mode: "propane",
+      propaneConfig: { tankCapacity: 500, defaultPricePerGallon: 3.19 },
+      ngConfig: { unit: "CCF", thermFactor: 1.037, ratePerUnit: 1.45, baseCharge: 12 },
+      propaneEntries: [{ id: "p-real", date: "2026-12-01", kind: "gauge", percent: 60 }],
+    } as any);
+    assert.equal(old.propaneConfig.defaultPricePerGallon, 3.75);
+    assert.equal(old.propaneConfig.leaseBilling, "own");
+    assert.equal(old.ngConfig.baseCharge, 10);
+    assert.equal(old.ngConfig.unit, "CCF");
+    assert.equal(old.ngConfig.ratePerUnit, Math.round(1.9 * 1.037 * 100) / 100);
+    assert.equal(old.propaneEntries.length, 1);
+
+    const custom = normalizeState({
+      propaneConfig: {
+        tankCapacity: 250,
+        defaultPricePerGallon: 3.42,
+        leaseBilling: "annual",
+        leaseAmount: 120,
+      },
+      ngConfig: { unit: "Therms", thermFactor: 1.037, ratePerUnit: 2.1, baseCharge: 11 },
+    } as any);
+    assert.equal(custom.propaneConfig.defaultPricePerGallon, 3.42);
+    assert.equal(custom.propaneConfig.leaseBilling, "annual");
+    assert.equal(custom.propaneConfig.leaseAmount, 120);
+    assert.equal(custom.ngConfig.ratePerUnit, 2.1);
+    assert.equal(custom.ngConfig.baseCharge, 11);
   });
 });

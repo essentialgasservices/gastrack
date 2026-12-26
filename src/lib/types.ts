@@ -12,9 +12,13 @@ export interface PropaneEntry {
   note?: string;
 }
 
+export type LeaseBilling = "own" | "annual" | "monthly";
+
 export interface PropaneConfig {
   tankCapacity: number; // water capacity in gallons: 120, 250, 500, 1000, or custom
   defaultPricePerGallon: number;
+  leaseBilling?: LeaseBilling;
+  leaseAmount?: number; // $ per year or $ per month, depending on leaseBilling
 }
 
 export interface CylinderSwap {
@@ -118,7 +122,11 @@ export interface PropaneSummary {
   avgPricePerGallon: number;
   galPerDay: number | null;
   galPerWeek: number | null;
-  costPerDay: number | null;
+  costPerDay: number | null; // fuel + lease, per day
+  fuelCostPerDay: number | null;
+  leaseCostPerDay: number;
+  leaseCostPerMonth: number;
+  effectivePricePerGallonWithLease: number | null;
   daysTo20: number | null;
   targetFillDate: string | null;
   thisMonthGallons: number;

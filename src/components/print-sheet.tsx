@@ -67,6 +67,14 @@ export function PrintSheet({
           <p className="text-xs font-bold uppercase text-gray-600">
             Setup: {state.propaneConfig.tankCapacity}-gal tank ({propaneSummary.usableCapacity} gal
             usable at 80% max fill) · Avg ${propaneSummary.avgPricePerGallon.toFixed(2)}/gal
+            {state.propaneConfig.leaseBilling !== "own" && (state.propaneConfig.leaseAmount ?? 0) > 0
+              ? ` · Tank lease ${(state.propaneConfig.leaseAmount ?? 0).toFixed(2)}/${
+                  state.propaneConfig.leaseBilling === "annual" ? "year" : "month"
+                } (${propaneSummary.leaseCostPerMonth.toFixed(2)}/mo)`
+              : " · Own tank (no lease fee)"}
+            {propaneSummary.effectivePricePerGallonWithLease !== null
+              ? ` · Effective ${propaneSummary.effectivePricePerGallonWithLease.toFixed(2)}/gal incl. lease`
+              : ""}
           </p>
           <div className="mt-2 grid grid-cols-4 gap-2 text-center">
             <div className="rounded border border-gray-300 p-2">

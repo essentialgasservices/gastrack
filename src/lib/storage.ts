@@ -1,8 +1,53 @@
 import type { DailyWeather, GasTrackState, WeatherCache } from "./types";
 import { addDaysIso, todayIso } from "./calculations";
+import {
+  LEGACY_NG_BASE,
+  LEGACY_NG_RATE,
+  LEGACY_PROPANE_PRICE,
+  NC_PROPANE_AVG_PRICE,
+  PIEDMONT_MONTHLY_BASE,
+  PIEDMONT_THERM_RATE,
+} from "./ncRates";
 import { NC_ZIP_PRESETS, saveWeatherCache } from "./weather";
 
 export const STATE_STORAGE_KEY = "gastrack:state:v1";
+
+
+function migratePropanePrice(value: unknown, base: GasTrackState): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return base.propaneConfig.defaultPricePerGallon;
+  if (n === LEGACY_PROPANE_PRICE) return NC_PROPANE_AVG_PRICE;
+  return n;
+}
+
+function migrateNgRate(
+  ng: GasTrackState["ngConfig"] | undefined,
+  base: GasTrackState,
+): number {
+  const n = Number(ng?.ratePerUnit);
+  if (!Number.isFinite(n) || n <= 0) return base.ngConfig.ratePerUnit;
+  if (n === LEGACY_NG_RATE && Number(ng?.baseCharge) === LEGACY_NG_BASE) {
+    // Old placeholder. If they log in CCF, convert the therm benchmark to $/CCF.
+    if (ng?.unit === "CCF") {
+      const factor = Number(ng.thermFactor) > 0 ? Number(ng.thermFactor) : 1.037;
+      return Math.round(PIEDMONT_THERM_RATE * factor * 100) / 100;
+    }
+    return PIEDMONT_THERM_RATE;
+  }
+  return n;
+}
+
+function migrateNgBase(
+  ng: GasTrackState["ngConfig"] | undefined,
+  base: GasTrackState,
+): number {
+  const n = Number(ng?.baseCharge);
+  if (!Number.isFinite(n) || n < 0) return base.ngConfig.baseCharge;
+  if (n === LEGACY_NG_BASE && Number(ng?.ratePerUnit) === LEGACY_NG_RATE) {
+    return PIEDMONT_MONTHLY_BASE;
+  }
+  return n;
+}
 
 export function createDefaultState(): GasTrackState {
   return {
@@ -12,7 +57,9 @@ export function createDefaultState(): GasTrackState {
     zip: "28425",
     propaneConfig: {
       tankCapacity: 500,
-      defaultPricePerGallon: 3.19,
+      defaultPricePerGallon: NC_PROPANE_AVG_PRICE,
+      leaseBilling: "own",
+      leaseAmount: 0,
     },
     cylinderConfig: {
       swapPrice: 76.95,
@@ -21,10 +68,10 @@ export function createDefaultState(): GasTrackState {
       refillPrice: 85,
     },
     ngConfig: {
-      unit: "CCF",
+      unit: "Therms",
       thermFactor: 1.037,
-      ratePerUnit: 1.45,
-      baseCharge: 12.0,
+      ratePerUnit: PIEDMONT_THERM_RATE,
+      baseCharge: PIEDMONT_MONTHLY_BASE,
     },
     propaneEntries: [],
     cylinderSwaps: [],
@@ -87,10 +134,16 @@ export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
         Number(parsed.propaneConfig?.tankCapacity) > 0
           ? Number(parsed.propaneConfig?.tankCapacity)
           : base.propaneConfig.tankCapacity,
-      defaultPricePerGallon:
-        Number(parsed.propaneConfig?.defaultPricePerGallon) > 0
-          ? Number(parsed.propaneConfig?.defaultPricePerGallon)
-          : base.propaneConfig.defaultPricePerGallon,
+      defaultPricePerGallon: migratePropanePrice(parsed.propaneConfig?.defaultPricePerGallon, base),
+      leaseBilling:
+        parsed.propaneConfig?.leaseBilling === "annual" ||
+        parsed.propaneConfig?.leaseBilling === "monthly"
+          ? parsed.propaneConfig.leaseBilling
+          : "own",
+      leaseAmount:
+        Number(parsed.propaneConfig?.leaseAmount) > 0
+          ? Number(parsed.propaneConfig?.leaseAmount)
+          : 0,
     },
     cylinderConfig: {
       swapPrice:
@@ -105,20 +158,18 @@ export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
           : base.hundredLbConfig.refillPrice,
     },
     ngConfig: {
-      unit: parsed.ngConfig?.unit === "Therms" ? "Therms" : "CCF",
+      unit:
+        parsed.ngConfig?.unit === "Therms"
+          ? "Therms"
+          : parsed.ngConfig?.unit === "CCF"
+            ? "CCF"
+            : base.ngConfig.unit,
       thermFactor:
         Number(parsed.ngConfig?.thermFactor) > 0
           ? Number(parsed.ngConfig?.thermFactor)
           : base.ngConfig.thermFactor,
-      ratePerUnit:
-        Number(parsed.ngConfig?.ratePerUnit) > 0
-          ? Number(parsed.ngConfig?.ratePerUnit)
-          : base.ngConfig.ratePerUnit,
-      baseCharge:
-        Number(parsed.ngConfig?.baseCharge) >= 0 &&
-        Number.isFinite(Number(parsed.ngConfig?.baseCharge))
-          ? Number(parsed.ngConfig?.baseCharge)
-          : base.ngConfig.baseCharge,
+      ratePerUnit: migrateNgRate(parsed.ngConfig, base),
+      baseCharge: migrateNgBase(parsed.ngConfig, base),
     },
     propaneEntries: Array.isArray(parsed.propaneEntries)
       ? parsed.propaneEntries.filter(
@@ -201,7 +252,9 @@ export function buildSampleData(
     zip: "28425",
     propaneConfig: {
       tankCapacity: 500,
-      defaultPricePerGallon: 3.19,
+      defaultPricePerGallon: NC_PROPANE_AVG_PRICE,
+      leaseBilling: "own",
+      leaseAmount: 0,
     },
     cylinderConfig: {
       swapPrice: 76.95,
@@ -210,10 +263,10 @@ export function buildSampleData(
       refillPrice: 85,
     },
     ngConfig: {
-      unit: "CCF",
+      unit: "Therms",
       thermFactor: 1.037,
-      ratePerUnit: 1.45,
-      baseCharge: 12.0,
+      ratePerUnit: PIEDMONT_THERM_RATE,
+      baseCharge: PIEDMONT_MONTHLY_BASE,
     },
     propaneEntries: [
       { id: "sample-p1", date: d(-48), kind: "delivery", percent: 80, gallons: 245, pricePerGallon: 3.15, note: "Fall bobtail fill" },

@@ -5,6 +5,7 @@ import {
   isLowerThanPriorReading,
   todayIso,
 } from "@/lib/calculations";
+import { PIEDMONT_RATE_LABEL } from "@/lib/ncRates";
 import type {
   MeterReading,
   NaturalGasConfig,
@@ -129,6 +130,7 @@ export function NaturalGasPanel({
               }}
               className="mt-1 min-h-11 w-full rounded-xl border border-border bg-white px-3 text-base text-ink"
             />
+            <span className="mt-1 block text-xs text-muted">{PIEDMONT_RATE_LABEL}</span>
           </label>
 
           <label className="block">
@@ -168,6 +170,13 @@ export function NaturalGasPanel({
             </label>
           )}
         </div>
+
+        <p className="mt-3 rounded-xl bg-paper/80 px-3 py-2 text-sm leading-relaxed text-ink" data-testid="therm-explainer">
+          <strong>What&apos;s a therm?</strong> 1 therm = 100,000 BTU of heat — about 1 CCF (100 cubic
+          feet) on your gas meter. Piedmont NC&apos;s Dec 2026 residential rate is ~$1.90/therm plus a
+          $10/mo base charge (before tax).
+        </p>
+
       </section>
 
       {/* KPI Cards */}
