@@ -11,10 +11,9 @@ import {
   Printer,
   RotateCcw,
   Share2,
-  Sparkles,
   Upload,
 } from "lucide-react";
-import { APP_NAME, APP_TAGLINE, APP_VERSION, COMPANY, PRIVACY_NOTE } from "@/lib/brand";
+import { APP_NAME, APP_VERSION, COMPANY, PRIVACY_NOTE } from "@/lib/brand";
 import {
   addDaysIso,
   analyzeCylinder,
@@ -24,7 +23,6 @@ import {
   todayIso,
 } from "@/lib/calculations";
 import {
-  buildSampleData,
   createDefaultState,
   exportStateJson,
   importStateJson,
@@ -124,24 +122,10 @@ export function App() {
     [state.ngConfig, state.meterReadings, weatherDays],
   );
 
-  const hasAnyEntries =
-    state.propaneEntries.length > 0 ||
-    state.cylinderSwaps.length > 0 ||
-    state.hundredLbRefills.length > 0 ||
-    state.meterReadings.length > 0;
 
   function flashToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
-  }
-
-  function handleLoadSample() {
-    const { state: sample, weather: sampleWeather } = buildSampleData(state.mode);
-    setState(sample);
-    setZipDraft(sample.zip);
-    setWeather(sampleWeather);
-    setResetArmed(false);
-    flashToast("Sample Burgaw, NC history loaded.");
   }
 
   function handleReset() {
@@ -397,49 +381,6 @@ export function App() {
             </button>
           </div>
         </section>
-
-        {/* Empty-state welcome banner OR sample-loaded banner */}
-        {!hasAnyEntries && !showMeterGuide && (
-          <section className="rounded-2xl border border-orange/40 bg-cream p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="max-w-xl">
-                <h1 className="font-display text-xl font-bold text-navy">
-                  Track your gas usage &amp; costs — without waiting on a bill.
-                </h1>
-                <p className="mt-1 text-sm text-muted">{APP_TAGLINE}</p>
-              </div>
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-cream hover:bg-navy-dark"
-              >
-                <Sparkles className="h-4 w-4 text-orange" />
-                Load Sample History
-              </button>
-            </div>
-          </section>
-        )}
-
-        {state.sampleLoaded && !showMeterGuide && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-navy/20 bg-sand/70 px-4 py-2.5 text-sm">
-            <span className="font-semibold text-navy">
-              Viewing sample Burgaw, NC history across all 4 modes.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const fresh = createDefaultState();
-                fresh.mode = state.mode;
-                setState(fresh);
-                setZipDraft(fresh.zip);
-                flashToast("Sample data cleared — ready for your real numbers.");
-              }}
-              className="min-h-11 rounded-xl border border-navy/30 bg-cream px-3.5 text-xs font-bold text-navy hover:bg-white"
-            >
-              Clear Sample Data
-            </button>
-          </div>
-        )}
 
         {/* Active View */}
         {showMeterGuide ? (

@@ -154,123 +154,6 @@ export function PropanePanel({
             <strong>{PROPANE_REORDER_PERCENT}%</strong> so you never run dry.
           </span>
         </p>
-
-        {/* Visual Tank Gauge */}
-        <div className="mt-4 rounded-2xl border border-border bg-white p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wide text-muted">
-                Current Tank Level
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-3xl font-extrabold text-navy">
-                  {pct !== null ? `${pct}%` : "—"}
-                </span>
-                {summary.currentGallons !== null && (
-                  <span className="text-sm font-semibold text-muted">
-                    (~{Math.round(summary.currentGallons)} gal in tank)
-                  </span>
-                )}
-              </div>
-            </div>
-            {pct !== null && (
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  statusTone === "danger"
-                    ? "bg-danger-bg text-danger"
-                    : statusTone === "warn"
-                      ? "bg-warn-bg text-warn"
-                      : "bg-ok-bg text-ok"
-                }`}
-              >
-                {statusTone === "danger"
-                  ? "At or below 20% — Call for fill"
-                  : statusTone === "warn"
-                    ? "Getting low — Plan a fill soon"
-                    : "Healthy level"}
-              </span>
-            )}
-          </div>
-
-          <div className="relative mt-3 h-7 w-full overflow-hidden rounded-full bg-sand">
-            {/* Fill bar */}
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                statusTone === "danger"
-                  ? "bg-danger"
-                  : statusTone === "warn"
-                    ? "bg-orange"
-                    : "bg-navy"
-              }`}
-              style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }}
-            />
-            {/* 20% marker */}
-            <div
-              className="absolute inset-y-0 w-0.5 bg-danger"
-              style={{ left: "20%" }}
-              title="20% Reorder Mark"
-            />
-            {/* 80% marker */}
-            <div
-              className="absolute inset-y-0 w-0.5 bg-ok"
-              style={{ left: "80%" }}
-              title="80% Full Mark"
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-muted">
-            <span>0% Empty</span>
-            <span className="text-danger">20% Call for Fill</span>
-            <span className="text-ok">80% Full</span>
-            <span>100%</span>
-          </div>
-        </div>
-      </section>
-
-      {/* KPI Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="egs-card p-3.5">
-          <div className="text-xs font-bold uppercase tracking-wide text-muted">
-            Est. Days to 20%
-          </div>
-          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
-            {summary.daysTo20 !== null ? `${summary.daysTo20}d` : "—"}
-          </div>
-          <div className="mt-0.5 text-xs text-muted">
-            {summary.targetFillDate
-              ? `Target: ${formatShortDate(summary.targetFillDate)}`
-              : "Log 2 checks"}
-          </div>
-        </div>
-
-        <div className="egs-card p-3.5">
-          <div className="text-xs font-bold uppercase tracking-wide text-muted">Cost / Day</div>
-          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
-            {summary.costPerDay !== null ? `$${summary.costPerDay.toFixed(2)}` : "—"}
-          </div>
-          <div className="mt-0.5 text-xs text-muted">
-            {summary.galPerDay !== null
-              ? `${summary.galPerDay} gal/d · ${summary.galPerWeek} gal/wk`
-              : "Avg burn rate"}
-          </div>
-        </div>
-
-        <div className="egs-card p-3.5">
-          <div className="text-xs font-bold uppercase tracking-wide text-muted">This Month</div>
-          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
-            ${summary.thisMonthSpend.toFixed(0)}
-          </div>
-          <div className="mt-0.5 text-xs text-muted">
-            Last mo: ${summary.lastMonthSpend.toFixed(0)} · {summary.thisMonthGallons} gal
-          </div>
-        </div>
-
-        <div className="egs-card p-3.5">
-          <div className="text-xs font-bold uppercase tracking-wide text-muted">Avg Price Paid</div>
-          <div className="mt-1 font-display text-2xl font-extrabold text-orange-ink">
-            ${summary.avgPricePerGallon.toFixed(2)}
-          </div>
-          <div className="mt-0.5 text-xs text-muted">per gallon</div>
-        </div>
       </section>
 
       {/* Log Gauge Check / Log Delivery Form */}
@@ -396,6 +279,127 @@ export function PropanePanel({
         </form>
       </section>
 
+      {/* Current Tank Level — shown after the logging form so the reading is entered first */}
+      <section className="egs-card p-4 sm:p-5" data-testid="current-tank-level">
+        {/* Visual Tank Gauge */}
+        <div className="rounded-2xl border border-border bg-white p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                Current Tank Level
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-3xl font-extrabold text-navy">
+                  {pct !== null ? `${pct}%` : "—"}
+                </span>
+                {summary.currentGallons !== null && (
+                  <span className="text-sm font-semibold text-muted">
+                    (~{Math.round(summary.currentGallons)} gal in tank)
+                  </span>
+                )}
+              </div>
+            </div>
+            {pct !== null && (
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  statusTone === "danger"
+                    ? "bg-danger-bg text-danger"
+                    : statusTone === "warn"
+                      ? "bg-warn-bg text-warn"
+                      : "bg-ok-bg text-ok"
+                }`}
+              >
+                {statusTone === "danger"
+                  ? "At or below 20% — Call for fill"
+                  : statusTone === "warn"
+                    ? "Getting low — Plan a fill soon"
+                    : "Healthy level"}
+              </span>
+            )}
+          </div>
+
+          <div className="relative mt-3 h-7 w-full overflow-hidden rounded-full bg-sand">
+            {/* Fill bar */}
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                statusTone === "danger"
+                  ? "bg-danger"
+                  : statusTone === "warn"
+                    ? "bg-orange"
+                    : "bg-navy"
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }}
+            />
+            {/* 20% marker */}
+            <div
+              className="absolute inset-y-0 w-0.5 bg-danger"
+              style={{ left: "20%" }}
+              title="20% Reorder Mark"
+            />
+            {/* 80% marker */}
+            <div
+              className="absolute inset-y-0 w-0.5 bg-ok"
+              style={{ left: "80%" }}
+              title="80% Full Mark"
+            />
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-muted">
+            <span>0% Empty</span>
+            <span className="text-danger">20% Call for Fill</span>
+            <span className="text-ok">80% Full</span>
+            <span>100%</span>
+          </div>
+        </div>
+      </section>
+
+      {/* KPI Cards */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="egs-card p-3.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted">
+            Est. Days to 20%
+          </div>
+          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
+            {summary.daysTo20 !== null ? `${summary.daysTo20}d` : "—"}
+          </div>
+          <div className="mt-0.5 text-xs text-muted">
+            {summary.targetFillDate
+              ? `Target: ${formatShortDate(summary.targetFillDate)}`
+              : "Log 2 checks"}
+          </div>
+        </div>
+
+        <div className="egs-card p-3.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted">Cost / Day</div>
+          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
+            {summary.costPerDay !== null ? `$${summary.costPerDay.toFixed(2)}` : "—"}
+          </div>
+          <div className="mt-0.5 text-xs text-muted">
+            {summary.galPerDay !== null
+              ? `${summary.galPerDay} gal/d · ${summary.galPerWeek} gal/wk`
+              : "Avg burn rate"}
+          </div>
+        </div>
+
+        <div className="egs-card p-3.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted">This Month</div>
+          <div className="mt-1 font-display text-2xl font-extrabold text-navy">
+            ${summary.thisMonthSpend.toFixed(0)}
+          </div>
+          <div className="mt-0.5 text-xs text-muted">
+            Last mo: ${summary.lastMonthSpend.toFixed(0)} · {summary.thisMonthGallons} gal
+          </div>
+        </div>
+
+        <div className="egs-card p-3.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-muted">Avg Price Paid</div>
+          <div className="mt-1 font-display text-2xl font-extrabold text-orange-ink">
+            ${summary.avgPricePerGallon.toFixed(2)}
+          </div>
+          <div className="mt-0.5 text-xs text-muted">per gallon</div>
+        </div>
+      </section>
+
+
       {/* Usage & Weather Chart */}
       <UsageChart
         title="Propane Usage & Outdoor Temp"
@@ -405,7 +409,15 @@ export function PropanePanel({
       />
 
       {/* History Log */}
-      {sortedNewest.length > 0 && (
+      {sortedNewest.length === 0 ? (
+        <section className="egs-card p-4 sm:p-5" data-testid="propane-empty-history">
+          <h2 className="font-display text-lg font-bold text-navy">Propane History</h2>
+          <p className="mt-1 text-sm text-muted">
+            No readings yet — log your first gauge check or delivery above to see your tank level and usage history.
+          </p>
+        </section>
+      ) : (
+
         <section className="egs-card p-4 sm:p-5">
           <h2 className="font-display text-lg font-bold text-navy">
             Propane History ({sortedNewest.length})

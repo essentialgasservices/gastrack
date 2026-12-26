@@ -205,16 +205,23 @@ describe("Storage, JSON export/import, and sample data", () => {
     assert.ok(sample.cylinderSwaps.length >= 4);
     assert.ok(sample.meterReadings.length >= 4);
 
-    saveState(sample);
+    const real = {
+      ...createDefaultState(),
+      homeName: "Burgaw home",
+      propaneEntries: [
+        { id: "p-real", date: "2026-12-20", kind: "gauge" as const, percent: 55 },
+      ],
+    };
+    saveState(real);
     const loaded = loadState();
-    assert.equal(loaded.homeName, sample.homeName);
-    assert.equal(loaded.propaneEntries.length, sample.propaneEntries.length);
+    assert.equal(loaded.homeName, "Burgaw home");
+    assert.equal(loaded.propaneEntries.length, 1);
 
     const exported = exportStateJson(loaded);
     const reimported = importStateJson(exported);
     assert.ok(reimported);
     assert.equal(reimported.zip, "28425");
-    assert.equal(reimported.cylinderSwaps.length, sample.cylinderSwaps.length);
+    assert.equal(reimported.propaneEntries.length, 1);
 
     // Invalid JSON rejected gracefully
     assert.equal(importStateJson("not json"), null);
@@ -321,5 +328,41 @@ describe("v1.0.0 storage backward compatibility", () => {
     assert.equal(imported.mode, "cylinder_100");
     assert.equal(imported.hundredLbRefills.length, sample.hundredLbRefills.length);
     assert.equal(imported.hundredLbConfig.refillPrice, 85);
+  });
+});
+
+describe("Clean start and sample-data migration", () => {
+  it("starts with zero entries in all 4 modes", () => {
+    const fresh = createDefaultState();
+    assert.equal(fresh.propaneEntries.length, 0);
+    assert.equal(fresh.cylinderSwaps.length, 0);
+    assert.equal(fresh.hundredLbRefills.length, 0);
+    assert.equal(fresh.meterReadings.length, 0);
+    assert.equal(fresh.sampleLoaded, false);
+  });
+
+  it("clears leftover sample rows on load but keeps real entries", () => {
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    };
+    const { state: sample } = buildSampleData("propane", "2026-12-26");
+    sample.propaneEntries.push({
+      id: "p-real-2",
+      date: "2026-12-24",
+      kind: "gauge",
+      percent: 48,
+    });
+    sample.sampleLoaded = false;
+    saveState(sample);
+    const loaded = loadState();
+    assert.equal(loaded.propaneEntries.length, 1);
+    assert.equal(loaded.propaneEntries[0]?.id, "p-real-2");
+    assert.equal(loaded.cylinderSwaps.length, 0);
+    assert.equal(loaded.hundredLbRefills.length, 0);
+    assert.equal(loaded.meterReadings.length, 0);
+    assert.equal(loaded.sampleLoaded, false);
   });
 });

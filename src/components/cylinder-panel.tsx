@@ -286,7 +286,12 @@ export function CylinderPanel({
       />
 
       {/* Swap History */}
-      {sortedNewest.length > 0 && (
+      {sortedNewest.length === 0 ? (
+        <section className="egs-card p-4 sm:p-5" data-testid="cylinder-empty-history">
+          <h2 className="font-display text-lg font-bold text-navy">Swap History</h2>
+          <p className="mt-1 text-sm text-muted">No swaps yet — tap Log Tank Swap above after your next exchange to start your history.</p>
+        </section>
+      ) : (
         <section className="egs-card p-4 sm:p-5">
           <h2 className="font-display text-lg font-bold text-navy">
             Swap History ({sortedNewest.length})

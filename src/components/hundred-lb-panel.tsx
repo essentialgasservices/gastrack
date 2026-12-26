@@ -291,7 +291,12 @@ export function HundredLbPanel({
         cityLabel={cityLabel}
       />
 
-      {sortedNewest.length > 0 && (
+      {sortedNewest.length === 0 ? (
+        <section className="egs-card p-4 sm:p-5" data-testid="hundred-empty-history">
+          <h2 className="font-display text-lg font-bold text-navy">Refill History</h2>
+          <p className="mt-1 text-sm text-muted">No refills yet — log your first 100-lb cylinder refill above to see how long each cylinder lasts.</p>
+        </section>
+      ) : (
         <section className="egs-card p-4 sm:p-5">
           <h2 className="font-display text-lg font-bold text-navy">
             Refill History ({sortedNewest.length})

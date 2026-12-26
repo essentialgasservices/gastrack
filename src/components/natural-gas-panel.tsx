@@ -316,7 +316,12 @@ export function NaturalGasPanel({
       />
 
       {/* Reading History */}
-      {sortedNewest.length > 0 && (
+      {sortedNewest.length === 0 ? (
+        <section className="egs-card p-4 sm:p-5" data-testid="ng-empty-history">
+          <h2 className="font-display text-lg font-bold text-navy">Meter Reading Log</h2>
+          <p className="mt-1 text-sm text-muted">No readings yet — log your first meter reading above to see your usage and estimated bill.</p>
+        </section>
+      ) : (
         <section className="egs-card p-4 sm:p-5">
           <h2 className="font-display text-lg font-bold text-navy">
             Meter Reading Log ({sortedNewest.length})

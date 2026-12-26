@@ -40,10 +40,29 @@ export function loadState(): GasTrackState {
     const raw = localStorage.getItem(STATE_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<GasTrackState>;
-    return normalizeState(parsed);
+    return stripSampleEntries(normalizeState(parsed));
   } catch {
     return base;
   }
+}
+
+function isSampleId(id: unknown): boolean {
+  return typeof id === "string" && id.startsWith("sample-");
+}
+
+/** Drop demo rows left over from the old Load Sample History button, keeping anything the homeowner entered. */
+export function stripSampleEntries(state: GasTrackState): GasTrackState {
+  const homeName =
+    state.sampleLoaded && state.homeName === "Sample Home — Burgaw, NC" ? "" : state.homeName;
+  return {
+    ...state,
+    homeName,
+    propaneEntries: state.propaneEntries.filter((e) => !isSampleId(e.id)),
+    cylinderSwaps: state.cylinderSwaps.filter((s) => !isSampleId(s.id)),
+    hundredLbRefills: state.hundredLbRefills.filter((r) => !isSampleId(r.id)),
+    meterReadings: state.meterReadings.filter((r) => !isSampleId(r.id)),
+    sampleLoaded: false,
+  };
 }
 
 export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
