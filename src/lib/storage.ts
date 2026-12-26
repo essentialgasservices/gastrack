@@ -17,6 +17,9 @@ export function createDefaultState(): GasTrackState {
     cylinderConfig: {
       swapPrice: 76.95,
     },
+    hundredLbConfig: {
+      refillPrice: 85,
+    },
     ngConfig: {
       unit: "CCF",
       thermFactor: 1.037,
@@ -25,6 +28,7 @@ export function createDefaultState(): GasTrackState {
     },
     propaneEntries: [],
     cylinderSwaps: [],
+    hundredLbRefills: [],
     meterReadings: [],
     sampleLoaded: false,
   };
@@ -47,6 +51,7 @@ export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
   const mode =
     parsed.mode === "propane" ||
     parsed.mode === "cylinder" ||
+    parsed.mode === "cylinder_100" ||
     parsed.mode === "natural_gas"
       ? parsed.mode
       : base.mode;
@@ -74,6 +79,12 @@ export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
           ? Number(parsed.cylinderConfig?.swapPrice)
           : base.cylinderConfig.swapPrice,
     },
+    hundredLbConfig: {
+      refillPrice:
+        Number(parsed.hundredLbConfig?.refillPrice) > 0
+          ? Number(parsed.hundredLbConfig?.refillPrice)
+          : base.hundredLbConfig.refillPrice,
+    },
     ngConfig: {
       unit: parsed.ngConfig?.unit === "Therms" ? "Therms" : "CCF",
       thermFactor:
@@ -98,6 +109,11 @@ export function normalizeState(parsed: Partial<GasTrackState>): GasTrackState {
     cylinderSwaps: Array.isArray(parsed.cylinderSwaps)
       ? parsed.cylinderSwaps.filter(
           (s) => s && typeof s.date === "string" && Number.isFinite(Number(s.pricePerTank)),
+        )
+      : [],
+    hundredLbRefills: Array.isArray(parsed.hundredLbRefills)
+      ? parsed.hundredLbRefills.filter(
+          (r) => r && typeof r.date === "string" && Number.isFinite(Number(r.totalPaid)),
         )
       : [],
     meterReadings: Array.isArray(parsed.meterReadings)
@@ -137,7 +153,8 @@ export function importStateJson(jsonText: string): GasTrackState | null {
     if (
       !Array.isArray(payload.propaneEntries) &&
       !Array.isArray(payload.cylinderSwaps) &&
-      !Array.isArray(payload.meterReadings)
+      !Array.isArray(payload.meterReadings) &&
+      !Array.isArray(payload.hundredLbRefills)
     ) {
       return null;
     }
@@ -148,7 +165,7 @@ export function importStateJson(jsonText: string): GasTrackState | null {
 }
 
 /**
- * Builds a realistic Burgaw, NC sample history relative to today across all 3 modes
+ * Builds a realistic Burgaw, NC sample history relative to today across all 4 modes
  * plus matching sample weather so Chris & homeowners can immediately test charts,
  * cost cards, weather overlays, and the 40-lb upgrade nudge even offline.
  */
@@ -170,6 +187,9 @@ export function buildSampleData(
     cylinderConfig: {
       swapPrice: 76.95,
     },
+    hundredLbConfig: {
+      refillPrice: 85,
+    },
     ngConfig: {
       unit: "CCF",
       thermFactor: 1.037,
@@ -189,6 +209,13 @@ export function buildSampleData(
       { id: "sample-c3", date: d(-19), count: 1, pricePerTank: 76.95, note: "Cold week swap" },
       { id: "sample-c4", date: d(-12), count: 1, pricePerTank: 76.95, note: "Fireplace + logs running" },
       { id: "sample-c5", date: d(-5), count: 1, pricePerTank: 76.95, note: "Weekly swap" },
+    ],
+    hundredLbRefills: [
+      { id: "sample-h1", date: d(-46), count: 1, totalPaid: 85, gallons: 23.6, note: "Refilled at local station" },
+      { id: "sample-h2", date: d(-35), count: 1, totalPaid: 85, note: "Grill + water heater" },
+      { id: "sample-h3", date: d(-24), count: 1, totalPaid: 88, gallons: 22.8, note: "Colder stretch" },
+      { id: "sample-h4", date: d(-14), count: 1, totalPaid: 85, note: "Hauled in for refill" },
+      { id: "sample-h5", date: d(-4), count: 1, totalPaid: 85, note: "Space heater running" },
     ],
     meterReadings: [
       { id: "sample-n1", date: d(-42), reading: 4120, note: "Starting Honeywell LCD reading" },

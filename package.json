@@ -1,7 +1,7 @@
 {
   "name": "gastrack",
-  "version": "1.0.0",
-  "description": "GasTrack — Homeowner Propane Tank, 40-lb Cylinder Exchange & Natural Gas Meter Usage and Cost Tracker with local weather context and Honeywell smart meter guide. Essential Gas Services (Burgaw, NC).",
+  "version": "1.1.0",
+  "description": "GasTrack — Homeowner Propane Tank, 40-lb Cylinder Exchange, 100-lb Cylinder Refills & Natural Gas Meter Usage and Cost Tracker with local weather context and Honeywell smart meter guide. Essential Gas Services (Burgaw, NC).",
   "private": true,
   "type": "module",
   "engines": {

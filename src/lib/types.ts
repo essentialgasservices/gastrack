@@ -1,4 +1,4 @@
-export type FuelMode = "propane" | "cylinder" | "natural_gas";
+export type FuelMode = "propane" | "cylinder" | "cylinder_100" | "natural_gas";
 
 export type PropaneEntryKind = "gauge" | "delivery";
 
@@ -27,6 +27,20 @@ export interface CylinderSwap {
 
 export interface CylinderConfig {
   swapPrice: number; // default $76.95
+}
+
+/** A refill of customer-owned 100-lb propane cylinders (not an exchange). */
+export interface HundredLbRefill {
+  id: string;
+  date: string; // YYYY-MM-DD
+  count: number; // number of 100-lb cylinders refilled
+  totalPaid: number; // total $ paid for this refill visit
+  gallons?: number; // actual gallons filled, if known; otherwise count × 23.6
+  note?: string;
+}
+
+export interface HundredLbConfig {
+  refillPrice: number; // default $ per 100-lb cylinder refill
 }
 
 export type NaturalGasUnit = "CCF" | "Therms";
@@ -68,9 +82,11 @@ export interface GasTrackState {
   zip: string;
   propaneConfig: PropaneConfig;
   cylinderConfig: CylinderConfig;
+  hundredLbConfig: HundredLbConfig;
   ngConfig: NaturalGasConfig;
   propaneEntries: PropaneEntry[];
   cylinderSwaps: CylinderSwap[];
+  hundredLbRefills: HundredLbRefill[];
   meterReadings: MeterReading[];
   sampleLoaded: boolean;
 }
@@ -129,6 +145,27 @@ export interface CylinderSummary {
   costPerDay: number | null;
   effectivePricePerGallon: number;
   totalTanks: number;
+  totalSpend: number;
+  showUpgradeNudge: boolean;
+  chartPoints: ChartPoint[];
+  mildWeatherAlert: MildWeatherAlert | null;
+}
+
+export interface HundredLbSummary {
+  gallonsPerCylinder: number;
+  avgDaysPerCylinder: number | null;
+  estimatedNextRefillDate: string | null;
+  daysUntilNextRefill: number | null;
+  cylindersThisMonth: number;
+  cylindersLastMonth: number;
+  cylindersPerWeek: number | null;
+  monthlyPace: number | null;
+  thisMonthSpend: number;
+  lastMonthSpend: number;
+  costPerDay: number | null;
+  effectivePricePerGallon: number;
+  totalCylinders: number;
+  totalGallons: number;
   totalSpend: number;
   showUpgradeNudge: boolean;
   chartPoints: ChartPoint[];

@@ -18,6 +18,7 @@ import { APP_NAME, APP_TAGLINE, APP_VERSION, COMPANY, PRIVACY_NOTE } from "@/lib
 import {
   addDaysIso,
   analyzeCylinder,
+  analyzeHundredLb,
   analyzeNaturalGas,
   analyzePropane,
   todayIso,
@@ -33,6 +34,7 @@ import {
 import type { FuelMode, GasTrackState, WeatherCache } from "@/lib/types";
 import { NC_ZIP_PRESETS, fetchLocalWeather, loadWeatherCache } from "@/lib/weather";
 import { CylinderPanel } from "./cylinder-panel";
+import { HundredLbPanel } from "./hundred-lb-panel";
 import { MeterGuide } from "./meter-guide";
 import { NaturalGasPanel } from "./natural-gas-panel";
 import { PrintSheet } from "./print-sheet";
@@ -73,10 +75,11 @@ export function App() {
     const dates = [
       ...state.propaneEntries.map((e) => e.date),
       ...state.cylinderSwaps.map((s) => s.date),
+      ...(state.hundredLbRefills ?? []).map((r) => r.date),
       ...state.meterReadings.map((r) => r.date),
     ].sort();
     return dates[0] ?? addDaysIso(todayIso(), -45);
-  }, [state.propaneEntries, state.cylinderSwaps, state.meterReadings]);
+  }, [state.propaneEntries, state.cylinderSwaps, state.hundredLbRefills, state.meterReadings]);
 
   // Fetch local weather quietly when online; zero errors when offline
   useEffect(() => {
@@ -112,6 +115,10 @@ export function App() {
     () => analyzeCylinder(state.cylinderConfig, state.cylinderSwaps, weatherDays),
     [state.cylinderConfig, state.cylinderSwaps, weatherDays],
   );
+  const hundredLbSummary = useMemo(
+    () => analyzeHundredLb(state.hundredLbConfig, state.hundredLbRefills, weatherDays),
+    [state.hundredLbConfig, state.hundredLbRefills, weatherDays],
+  );
   const ngSummary = useMemo(
     () => analyzeNaturalGas(state.ngConfig, state.meterReadings, weatherDays),
     [state.ngConfig, state.meterReadings, weatherDays],
@@ -120,6 +127,7 @@ export function App() {
   const hasAnyEntries =
     state.propaneEntries.length > 0 ||
     state.cylinderSwaps.length > 0 ||
+    state.hundredLbRefills.length > 0 ||
     state.meterReadings.length > 0;
 
   function flashToast(msg: string) {
@@ -183,7 +191,7 @@ export function App() {
   async function handleShare() {
     const shareData = {
       title: `${APP_NAME} — ${COMPANY.name}`,
-      text: "Track propane tank fills, 40-lb cylinder swaps, or natural gas meter readings with local weather context.",
+      text: "Track propane tank fills, 40-lb cylinder swaps, 100-lb cylinder refills, or natural gas meter readings with local weather context.",
       url: window.location.href,
     };
     try {
@@ -201,6 +209,7 @@ export function App() {
   const modeTabs: Array<{ id: FuelMode; label: string; shortLabel: string; icon: typeof Fuel }> = [
     { id: "propane", label: "Propane Tank", shortLabel: "Propane", icon: Fuel },
     { id: "cylinder", label: "40-lb Exchange", shortLabel: "40-lb Swap", icon: Cylinder },
+    { id: "cylinder_100", label: "100-lb Cylinder", shortLabel: "100-lb", icon: Cylinder },
     { id: "natural_gas", label: "Natural Gas Meter", shortLabel: "Natural Gas", icon: Flame },
   ];
 
@@ -291,7 +300,7 @@ export function App() {
 
         {/* Mode Switcher + Meter Guide */}
         <section aria-label="Choose your gas setup" className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {modeTabs.map((tab) => {
               const Icon = tab.icon;
               const active = state.mode === tab.id && !showMeterGuide;
@@ -414,7 +423,7 @@ export function App() {
         {state.sampleLoaded && !showMeterGuide && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-navy/20 bg-sand/70 px-4 py-2.5 text-sm">
             <span className="font-semibold text-navy">
-              Viewing sample Burgaw, NC history across all 3 modes.
+              Viewing sample Burgaw, NC history across all 4 modes.
             </span>
             <button
               type="button"
@@ -474,6 +483,27 @@ export function App() {
               setState((p) => ({
                 ...p,
                 cylinderSwaps: p.cylinderSwaps.filter((s) => s.id !== id),
+              }))
+            }
+          />
+        ) : state.mode === "cylinder_100" ? (
+          <HundredLbPanel
+            config={state.hundredLbConfig}
+            refills={state.hundredLbRefills}
+            summary={hundredLbSummary}
+            cityLabel={cityLabel}
+            onConfigChange={(next) => setState((p) => ({ ...p, hundredLbConfig: next }))}
+            onAddRefill={(refill) =>
+              setState((p) => ({
+                ...p,
+                sampleLoaded: false,
+                hundredLbRefills: [...p.hundredLbRefills, { ...refill, id: makeId("h") }],
+              }))
+            }
+            onDeleteRefill={(id) =>
+              setState((p) => ({
+                ...p,
+                hundredLbRefills: p.hundredLbRefills.filter((r) => r.id !== id),
               }))
             }
           />
@@ -574,6 +604,7 @@ export function App() {
         state={state}
         propaneSummary={propaneSummary}
         cylinderSummary={cylinderSummary}
+        hundredLbSummary={hundredLbSummary}
         ngSummary={ngSummary}
         weather={weather}
       />

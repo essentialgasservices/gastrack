@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   CYLINDER_40LB_GALLONS,
+  CYLINDER_100LB_GALLONS,
   analyzeCylinder,
+  analyzeHundredLb,
   analyzeNaturalGas,
   analyzePropane,
   checkMildWeatherSpike,
@@ -16,6 +18,7 @@ import {
   exportStateJson,
   importStateJson,
   loadState,
+  normalizeState,
   saveState,
 } from "./storage.ts";
 import type { ChartPoint, DailyWeather } from "./types.ts";
@@ -221,5 +224,102 @@ describe("Storage, JSON export/import, and sample data", () => {
     const fresh = createDefaultState();
     saveState(fresh);
     assert.equal(loadState().propaneEntries.length, 0);
+  });
+});
+
+describe("100-lb Cylinder refill calculations", () => {
+  it("uses 23.6 gal per 100-lb cylinder and computes effective $/gal", () => {
+    assert.equal(CYLINDER_100LB_GALLONS, 23.6);
+    const refills = [
+      { id: "h1", date: "2026-12-01", count: 1, totalPaid: 85 },
+      { id: "h2", date: "2026-12-11", count: 1, totalPaid: 85 },
+    ];
+    const summary = analyzeHundredLb({ refillPrice: 85 }, refills, {}, "2026-12-11");
+    // 170 / 47.2 gal = 3.601... -> 3.60
+    assert.equal(summary.effectivePricePerGallon, 3.6);
+    assert.equal(summary.totalGallons, 47.2);
+    assert.equal(summary.avgDaysPerCylinder, 10);
+    assert.equal(summary.estimatedNextRefillDate, "2026-12-21");
+  });
+
+  it("uses actual gallons when the homeowner knows them", () => {
+    const refills = [
+      { id: "h1", date: "2026-11-01", count: 1, totalPaid: 80, gallons: 20 },
+      { id: "h2", date: "2026-11-21", count: 1, totalPaid: 80, gallons: 20 },
+    ];
+    const summary = analyzeHundredLb({ refillPrice: 85 }, refills, {}, "2026-11-21");
+    assert.equal(summary.totalGallons, 40);
+    assert.equal(summary.effectivePricePerGallon, 4);
+  });
+
+  it("triggers the permanent-tank nudge at 3+ cylinders a month and not for light use", () => {
+    const heavy = [
+      { id: "h1", date: "2026-12-01", count: 1, totalPaid: 85 },
+      { id: "h2", date: "2026-12-11", count: 1, totalPaid: 85 },
+      { id: "h3", date: "2026-12-21", count: 1, totalPaid: 85 },
+    ];
+    const heavySummary = analyzeHundredLb({ refillPrice: 85 }, heavy, {}, "2026-12-21");
+    assert.equal(heavySummary.cylindersThisMonth, 3);
+    assert.equal(heavySummary.showUpgradeNudge, true);
+
+    const light = [
+      { id: "h1", date: "2026-10-01", count: 1, totalPaid: 85 },
+      { id: "h2", date: "2026-12-01", count: 1, totalPaid: 85 },
+    ];
+    const lightSummary = analyzeHundredLb({ refillPrice: 85 }, light, {}, "2026-12-05");
+    assert.equal(lightSummary.avgDaysPerCylinder, 61);
+    assert.equal(lightSummary.showUpgradeNudge, false);
+  });
+
+  it("flags a mild-weather spike in 100-lb refill pace", () => {
+    const weather: Record<string, { date: string; meanF: number; minF: number; maxF: number }> = {};
+    for (let day = 1; day <= 28; day++) {
+      const iso = `2026-11-${String(day).padStart(2, "0")}`;
+      weather[iso] = { date: iso, meanF: 60, minF: 52, maxF: 68 };
+    }
+    const refills = [
+      { id: "h1", date: "2026-11-01", count: 1, totalPaid: 85 },
+      { id: "h2", date: "2026-11-15", count: 1, totalPaid: 85 }, // 14 days
+      { id: "h3", date: "2026-11-21", count: 1, totalPaid: 85 }, // 6 days, much faster, still mild
+    ];
+    const summary = analyzeHundredLb({ refillPrice: 85 }, refills, weather, "2026-11-21");
+    assert.ok(summary.mildWeatherAlert);
+  });
+});
+
+describe("v1.0.0 storage backward compatibility", () => {
+  it("loads v1.0.0 saved data that has no 100-lb fields", () => {
+    const v1 = {
+      version: 1,
+      mode: "cylinder",
+      homeName: "Old phone",
+      zip: "28425",
+      propaneConfig: { tankCapacity: 500, defaultPricePerGallon: 3.19 },
+      cylinderConfig: { swapPrice: 76.95 },
+      ngConfig: { unit: "CCF", thermFactor: 1.037, ratePerUnit: 1.45, baseCharge: 12 },
+      propaneEntries: [],
+      cylinderSwaps: [
+        { id: "c1", date: "2026-12-01", count: 1, pricePerTank: 76.95 },
+      ],
+      meterReadings: [],
+      sampleLoaded: false,
+    };
+    const normalized = normalizeState(v1 as any);
+    assert.equal(normalized.mode, "cylinder");
+    assert.equal(normalized.cylinderSwaps.length, 1);
+    assert.equal(normalized.homeName, "Old phone");
+    assert.deepEqual(normalized.hundredLbRefills, []);
+    assert.equal(normalized.hundredLbConfig.refillPrice, 85);
+  });
+
+  it("round-trips 100-lb settings and refills through JSON export/import", () => {
+    const { state: sample } = buildSampleData("cylinder_100", "2026-12-26");
+    assert.equal(sample.mode, "cylinder_100");
+    assert.ok(sample.hundredLbRefills.length >= 4);
+    const imported = importStateJson(exportStateJson(sample));
+    assert.ok(imported);
+    assert.equal(imported.mode, "cylinder_100");
+    assert.equal(imported.hundredLbRefills.length, sample.hundredLbRefills.length);
+    assert.equal(imported.hundredLbConfig.refillPrice, 85);
   });
 });

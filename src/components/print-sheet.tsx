@@ -3,6 +3,7 @@ import { formatShortDate } from "@/lib/calculations";
 import type {
   CylinderSummary,
   GasTrackState,
+  HundredLbSummary,
   NaturalGasSummary,
   PropaneSummary,
   WeatherCache,
@@ -12,6 +13,7 @@ interface PrintSheetProps {
   state: GasTrackState;
   propaneSummary: PropaneSummary;
   cylinderSummary: CylinderSummary;
+  hundredLbSummary: HundredLbSummary;
   ngSummary: NaturalGasSummary;
   weather: WeatherCache | null;
 }
@@ -20,6 +22,7 @@ export function PrintSheet({
   state,
   propaneSummary,
   cylinderSummary,
+  hundredLbSummary,
   ngSummary,
   weather,
 }: PrintSheetProps) {
@@ -28,7 +31,9 @@ export function PrintSheet({
       ? "Propane Tank (Bobtail Delivery)"
       : state.mode === "cylinder"
         ? "40-lb Cylinder Exchange"
-        : "Natural Gas Meter Log";
+        : state.mode === "cylinder_100"
+          ? "100-lb Cylinder Refills"
+          : "Natural Gas Meter Log";
 
   return (
     <div className="hidden print:block text-black">
@@ -165,6 +170,71 @@ export function PrintSheet({
                     <td className="py-1.5">${s.pricePerTank.toFixed(2)}</td>
                     <td className="py-1.5">${(s.count * s.pricePerTank).toFixed(2)}</td>
                     <td className="py-1.5">{s.note || ""}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+
+      {state.mode === "cylinder_100" && (
+        <div className="mt-4">
+          <p className="text-xs font-bold uppercase text-gray-600">
+            Setup: 100-lb refillable cylinders (~23.6 gal usable per cylinder) · Default $
+            {state.hundredLbConfig.refillPrice.toFixed(2)}/refill · EGS sells and installs 100-lb
+            cylinders
+          </p>
+          <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+            <div className="rounded border border-gray-300 p-2">
+              <div className="text-xs text-gray-600">Avg Days / Cylinder</div>
+              <div className="text-lg font-bold">
+                {hundredLbSummary.avgDaysPerCylinder !== null
+                  ? `${hundredLbSummary.avgDaysPerCylinder} d`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded border border-gray-300 p-2">
+              <div className="text-xs text-gray-600">Cylinders This Month</div>
+              <div className="text-lg font-bold">{hundredLbSummary.cylindersThisMonth}</div>
+            </div>
+            <div className="rounded border border-gray-300 p-2">
+              <div className="text-xs text-gray-600">Effective $/Gal</div>
+              <div className="text-lg font-bold">
+                ${hundredLbSummary.effectivePricePerGallon.toFixed(2)}
+              </div>
+            </div>
+            <div className="rounded border border-gray-300 p-2">
+              <div className="text-xs text-gray-600">Total Spend</div>
+              <div className="text-lg font-bold">${hundredLbSummary.totalSpend.toFixed(2)}</div>
+            </div>
+          </div>
+
+          <table className="mt-4 w-full border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-gray-400 text-left">
+                <th className="py-1.5">Date</th>
+                <th className="py-1.5">Cylinders</th>
+                <th className="py-1.5">Gallons</th>
+                <th className="py-1.5">Total Paid</th>
+                <th className="py-1.5">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...state.hundredLbRefills]
+                .sort((a, b) => b.date.localeCompare(a.date))
+                .map((r) => (
+                  <tr key={r.id} className="border-b border-gray-200">
+                    <td className="py-1.5">{r.date}</td>
+                    <td className="py-1.5">{r.count}</td>
+                    <td className="py-1.5">
+                      {r.gallons && r.gallons > 0
+                        ? r.gallons
+                        : Math.round(Math.max(1, r.count) * 23.6 * 10) / 10}{" "}
+                      gal
+                    </td>
+                    <td className="py-1.5">${r.totalPaid.toFixed(2)}</td>
+                    <td className="py-1.5">{r.note || ""}</td>
                   </tr>
                 ))}
             </tbody>

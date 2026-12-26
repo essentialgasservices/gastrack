@@ -1,9 +1,9 @@
 export const APP_NAME = "GasTrack";
 export const APP_SHORT = "GasTrack";
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.1.0";
 export const APP_TITLE = "GasTrack — Homeowner Gas Usage & Cost Tracker";
 export const APP_TAGLINE =
-  "Simple, private tracking for propane tanks, 40-lb cylinder swaps, and natural gas meters — with local weather context.";
+  "Simple, private tracking for propane tanks, 40-lb cylinder swaps, 100-lb cylinder refills, and natural gas meters — with local weather context.";
 
 export const COMPANY = {
   name: "Essential Gas Services",

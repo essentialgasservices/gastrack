@@ -3,6 +3,9 @@ import type {
   CylinderConfig,
   CylinderSummary,
   CylinderSwap,
+  HundredLbConfig,
+  HundredLbRefill,
+  HundredLbSummary,
   DailyWeather,
   MeterReading,
   MildWeatherAlert,
@@ -15,6 +18,15 @@ import type {
 
 /** Standard 40-lb propane cylinder holds ~9.4 gallons at 80% safe fill. */
 export const CYLINDER_40LB_GALLONS = 9.4;
+
+/**
+ * A 100-lb DOT propane cylinder holds 100 lb of propane.
+ * Propane weighs about 4.24 lb per gallon, so 100 / 4.24 ≈ 23.6 gallons
+ * of usable propane when filled to the 80% safe-fill level.
+ */
+export const CYLINDER_100LB_GALLONS = 23.6;
+
+export const DEFAULT_100LB_REFILL_PRICE = 85;
 
 /** Propane tanks are safely filled to 80% of water capacity to allow liquid expansion. */
 export const PROPANE_MAX_FILL_PERCENT = 80;
@@ -401,6 +413,141 @@ export function analyzeCylinder(
     showUpgradeNudge,
     chartPoints,
     mildWeatherAlert: checkMildWeatherSpike(chartPoints, "tanks/day"),
+  };
+}
+
+
+export function refillGallons(refill: HundredLbRefill): number {
+  const count = Math.max(1, refill.count || 1);
+  if (refill.gallons !== undefined && Number.isFinite(refill.gallons) && refill.gallons > 0) {
+    return refill.gallons;
+  }
+  return Math.round(count * CYLINDER_100LB_GALLONS * 10) / 10;
+}
+
+export function analyzeHundredLb(
+  config: HundredLbConfig,
+  refills: HundredLbRefill[],
+  weatherDays: Record<string, DailyWeather> = {},
+  todayStr: string = todayIso(),
+): HundredLbSummary {
+  const sorted = [...refills].sort((a, b) => a.date.localeCompare(b.date));
+  const defaultPrice = config.refillPrice > 0 ? config.refillPrice : DEFAULT_100LB_REFILL_PRICE;
+
+  const currMonth = monthKey(todayStr);
+  const prevMonth = prevMonthKey(todayStr);
+
+  let cylindersThisMonth = 0;
+  let cylindersLastMonth = 0;
+  let thisMonthSpend = 0;
+  let lastMonthSpend = 0;
+  let totalCylinders = 0;
+  let totalGallons = 0;
+  let totalSpend = 0;
+
+  for (const r of sorted) {
+    const count = Math.max(1, r.count || 1);
+    const spend = r.totalPaid > 0 ? r.totalPaid : count * defaultPrice;
+    const gallons = refillGallons(r);
+    totalCylinders += count;
+    totalGallons += gallons;
+    totalSpend += spend;
+    const mk = monthKey(r.date);
+    if (mk === currMonth) {
+      cylindersThisMonth += count;
+      thisMonthSpend += spend;
+    } else if (mk === prevMonth) {
+      cylindersLastMonth += count;
+      lastMonthSpend += spend;
+    }
+  }
+
+  const effectivePricePerGallon =
+    totalGallons > 0
+      ? Math.round((totalSpend / totalGallons) * 100) / 100
+      : Math.round((defaultPrice / CYLINDER_100LB_GALLONS) * 100) / 100;
+
+  const chartPoints: ChartPoint[] = [];
+  let intervalDaysSum = 0;
+  let intervalCylSum = 0;
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1]!;
+    const curr = sorted[i]!;
+    const days = Math.max(1, daysBetween(prev.date, curr.date));
+    // The cylinders refilled on this visit replaced what was used since the previous visit.
+    const count = Math.max(1, curr.count || 1);
+    const spend = curr.totalPaid > 0 ? curr.totalPaid : count * defaultPrice;
+    const avgTempF = averageTempForRange(weatherDays, prev.date, curr.date);
+
+    intervalDaysSum += days;
+    intervalCylSum += count;
+
+    chartPoints.push({
+      id: curr.id,
+      date: curr.date,
+      label: formatShortDate(curr.date),
+      value: count,
+      dailyRate: Math.round((count / days) * 1000) / 1000,
+      cost: Math.round(spend * 100) / 100,
+      avgTempF,
+      detail: `${count} × 100-lb refilled after ${days}d (${spend.toFixed(2)})`,
+    });
+  }
+
+  const avgDaysPerCylinder =
+    intervalCylSum > 0 ? Math.round((intervalDaysSum / intervalCylSum) * 10) / 10 : null;
+
+  const cylindersPerWeek =
+    avgDaysPerCylinder !== null && avgDaysPerCylinder > 0
+      ? Math.round((7 / avgDaysPerCylinder) * 100) / 100
+      : null;
+
+  const monthlyPace =
+    avgDaysPerCylinder !== null && avgDaysPerCylinder > 0
+      ? Math.round((30 / avgDaysPerCylinder) * 10) / 10
+      : null;
+
+  const avgPricePerCylinder = totalCylinders > 0 ? totalSpend / totalCylinders : defaultPrice;
+  const costPerDay =
+    avgDaysPerCylinder !== null && avgDaysPerCylinder > 0
+      ? Math.round((avgPricePerCylinder / avgDaysPerCylinder) * 100) / 100
+      : null;
+
+  let estimatedNextRefillDate: string | null = null;
+  let daysUntilNextRefill: number | null = null;
+  const latest = sorted[sorted.length - 1];
+  if (latest && avgDaysPerCylinder !== null) {
+    const nextDate = addDaysIso(
+      latest.date,
+      Math.round(avgDaysPerCylinder * Math.max(1, latest.count || 1)),
+    );
+    estimatedNextRefillDate = nextDate;
+    daysUntilNextRefill = daysBetween(todayStr, nextDate);
+  }
+
+  const showUpgradeNudge =
+    cylindersThisMonth >= 3 || (monthlyPace !== null && monthlyPace >= 3);
+
+  return {
+    gallonsPerCylinder: CYLINDER_100LB_GALLONS,
+    avgDaysPerCylinder,
+    estimatedNextRefillDate,
+    daysUntilNextRefill,
+    cylindersThisMonth,
+    cylindersLastMonth,
+    cylindersPerWeek,
+    monthlyPace,
+    thisMonthSpend: Math.round(thisMonthSpend * 100) / 100,
+    lastMonthSpend: Math.round(lastMonthSpend * 100) / 100,
+    costPerDay,
+    effectivePricePerGallon,
+    totalCylinders,
+    totalGallons: Math.round(totalGallons * 10) / 10,
+    totalSpend: Math.round(totalSpend * 100) / 100,
+    showUpgradeNudge,
+    chartPoints,
+    mildWeatherAlert: checkMildWeatherSpike(chartPoints, "cylinders/day"),
   };
 }
 

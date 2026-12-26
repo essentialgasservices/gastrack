@@ -1,6 +1,6 @@
 /* GasTrack offline service worker (generated at build time by pwa/sw-plugin.ts). */
 const VERSION = "__VERSION__";
-const PRECACHE = `gastrack-precache-v1-${VERSION}`;
+const PRECACHE = `gastrack-precache-v1-1-${VERSION}`;
 const RUNTIME = "gastrack-runtime-v1";
 const PRECACHE_URLS = __PRECACHE_URLS__;
 
@@ -22,7 +22,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter(
               (k) =>
-                (k.startsWith("gastrack-precache-v1-") && k !== PRECACHE) ||
+                (k.startsWith("gastrack-precache-v1-1-") && k !== PRECACHE) ||
                 (k.startsWith("gastrack-runtime-") && k !== RUNTIME),
             )
             .map((k) => caches.delete(k)),
