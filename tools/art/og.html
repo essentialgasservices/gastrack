@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: "Fraunces";
+    src: url("../../src/assets/fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  @font-face {
+    font-family: "Source Sans 3";
+    src: url("../../src/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+    font-weight: 200 900;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px;
+    height: 630px;
+    background: linear-gradient(135deg, #0a1f44 0%, #061430 100%);
+    color: #f8f4ec;
+    font-family: "Source Sans 3", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 58px 72px;
+    position: relative;
+    overflow: hidden;
+  }
+  .accent-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 12px;
+    background: linear-gradient(90deg, #e8820c 0%, #ffb347 50%, #e8820c 100%);
+  }
+  .left {
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 2;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #ffb347;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #e8820c; }
+  h1 {
+    font-family: "Fraunces", serif;
+    font-size: 90px;
+    line-height: 0.96;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: #e8820c; }
+  .subtitle {
+    font-size: 30px;
+    line-height: 1.3;
+    color: #e4ddd0;
+    font-weight: 500;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+  }
+  .chip {
+    background: rgba(248, 244, 236, 0.1);
+    border: 1px solid rgba(232, 130, 12, 0.45);
+    color: #f8f4ec;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .footer {
+    margin-top: 12px;
+    font-size: 20px;
+    color: #b7c2d6;
+    font-weight: 600;
+  }
+  .right {
+    width: 320px;
+    height: 320px;
+    flex-shrink: 0;
+    z-index: 2;
+    filter: drop-shadow(0 24px 40px rgba(0,0,0,0.45));
+  }
+</style>
+</head>
+<body>
+  <div class="accent-bar"></div>
+  <div class="left">
+    <div class="eyebrow"><span class="dot"></span>Essential Gas Services · Burgaw, NC</div>
+    <h1>Gas<span>Track</span></h1>
+    <p class="subtitle">Homeowner Propane, 40-lb Cylinder &amp; Natural Gas Usage Tracker</p>
+    <div class="chips">
+      <span class="chip">Propane Tank</span>
+      <span class="chip">40-lb Exchange</span>
+      <span class="chip">Natural Gas Meter</span>
+      <span class="chip">Local Weather</span>
+      <span class="chip">100% Private</span>
+    </div>
+    <div class="footer">essentialgasservices.com · (910) 300-6208 · Free Offline PWA</div>
+  </div>
+  <div class="right">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2c5e"/>
+      <stop offset="100%" stop-color="#061430"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#ffb347"/>
+      <stop offset="55%" stop-color="#e8820c"/>
+      <stop offset="100%" stop-color="#c96405"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#e8820c" stroke-opacity="0.34" stroke-width="6"/>
+  <g transform="">
+    <!-- Gauge arc background -->
+    <path d="M 110 296 A 150 150 0 1 1 402 296" fill="none" stroke="#f8f4ec" stroke-opacity="0.18" stroke-width="22" stroke-linecap="round"/>
+    <!-- Gauge active arc (80% fill mark) -->
+    <path d="M 110 296 A 150 150 0 0 1 366 154" fill="none" stroke="#e8820c" stroke-width="22" stroke-linecap="round"/>
+    <!-- 20% warning tick & 80% full tick -->
+    <circle cx="116" cy="240" r="8" fill="#ffb347"/>
+    <circle cx="366" cy="154" r="9" fill="#f8f4ec"/>
+    <!-- Usage bars inside gauge -->
+    <rect x="172" y="252" width="28" height="56" rx="8" fill="#f8f4ec" fill-opacity="0.35"/>
+    <rect x="214" y="220" width="28" height="88" rx="8" fill="#f8f4ec" fill-opacity="0.58"/>
+    <rect x="256" y="192" width="28" height="116" rx="8" fill="#ffb347"/>
+    <rect x="298" y="230" width="28" height="78" rx="8" fill="#e8820c"/>
+    <!-- Small flame crown at top center -->
+    <path d="M 256 96 C 256 96 290 128 290 160 C 290 180 275 194 256 194 C 237 194 222 180 222 160 C 222 142 232 128 238 120 C 238 131 244 137 250 139 C 246 122 250 107 256 96 Z" fill="url(#flame)"/>
+    <path d="M 256 138 C 256 138 270 152 270 166 C 270 175 264 182 256 182 C 248 182 242 175 242 166 C 242 158 247 149 256 138 Z" fill="#f8f4ec"/>
+    <!-- Bottom GasTrack pill badge -->
+    <rect x="64" y="346" width="384" height="92" rx="24" fill="#f8f4ec"/>
+    <text x="256" y="409" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-size="56" letter-spacing="-1" fill="#0a1f44">Gas<tspan fill="#e8820c">Track</tspan></text>
+  </g>
+</svg>
+  </div>
+</body>
+</html>

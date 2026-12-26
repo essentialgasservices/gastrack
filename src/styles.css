@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("./assets/fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("./assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("./assets/fonts/source-sans-3-latin-wght-italic.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces", "Times New Roman", serif;
+
+  --color-paper: #efe9df;
+  --color-cream: #f8f4ec;
+  --color-sand: #e9e0d0;
+  --color-ink: #16202f;
+  --color-navy: #0a1f44;
+  --color-navy-dark: #061430;
+  --color-orange: #e8820c;
+  --color-orange-dark: #c96d05;
+  --color-orange-ink: #9a5008;
+  --color-line: #d8cfbf;
+  --color-muted: #555e6d;
+
+  --color-background: var(--color-paper);
+  --color-surface: var(--color-cream);
+  --color-surface-2: var(--color-sand);
+  --color-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-border: var(--color-line);
+  --color-primary: var(--color-navy);
+  --color-primary-foreground: #f8f4ec;
+  --color-accent: var(--color-orange);
+  --color-ok: #25643d;
+  --color-ok-bg: #e4f3e9;
+  --color-warn: #8a5200;
+  --color-warn-bg: #fbf0d9;
+  --color-danger: #a8221b;
+  --color-danger-bg: #fce6e3;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+  body {
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.egs-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(10, 31, 68, 0.06),
+    0 8px 22px -12px rgba(10, 31, 68, 0.16);
+}
+
+@media print {
+  @page {
+    margin: 0.45in;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}

@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  CYLINDER_40LB_GALLONS,
+  analyzeCylinder,
+  analyzeNaturalGas,
+  analyzePropane,
+  checkMildWeatherSpike,
+  isLowerThanPriorReading,
+  percentToGallons,
+  tankUsableGallons,
+} from "./calculations.ts";
+import {
+  buildSampleData,
+  createDefaultState,
+  exportStateJson,
+  importStateJson,
+  loadState,
+  saveState,
+} from "./storage.ts";
+import type { ChartPoint, DailyWeather } from "./types.ts";
+
+function makeWeather(entries: Array<[string, number]>): Record<string, DailyWeather> {
+  const out: Record<string, DailyWeather> = {};
+  for (const [date, meanF] of entries) {
+    out[date] = { date, meanF, minF: meanF - 8, maxF: meanF + 8 };
+  }
+  return out;
+}
+
+describe("Propane Tank (Bobtail) calculations", () => {
+  it("handles 80% max-fill rule and percent-to-gallons math", () => {
+    assert.equal(tankUsableGallons(500), 400);
+    assert.equal(tankUsableGallons(250), 200);
+    assert.equal(tankUsableGallons(120), 96);
+    assert.equal(percentToGallons(500, 80), 400);
+    assert.equal(percentToGallons(500, 20), 100);
+    assert.equal(percentToGallons(500, 50), 250);
+  });
+
+  it("computes burn rate, cost/day, and days-until-20% from gauge checks & deliveries", () => {
+    const entries = [
+      { id: "1", date: "2026-11-01", kind: "delivery" as const, percent: 80, gallons: 250, pricePerGallon: 3.2 },
+      { id: "2", date: "2026-11-11", kind: "gauge" as const, percent: 70 }, // 50 gal in 10d = 5 gal/day
+      { id: "3", date: "2026-11-21", kind: "gauge" as const, percent: 60 }, // 50 gal in 10d = 5 gal/day
+    ];
+    const summary = analyzePropane(
+      { tankCapacity: 500, defaultPricePerGallon: 3.25 },
+      entries,
+      {},
+      "2026-11-21",
+    );
+    assert.equal(summary.usableCapacity, 400);
+    assert.equal(summary.currentPercent, 60);
+    assert.equal(summary.currentGallons, 300);
+    assert.equal(summary.avgPricePerGallon, 3.2);
+    assert.equal(summary.galPerDay, 5);
+    assert.equal(summary.galPerWeek, 35);
+    assert.equal(summary.costPerDay, 16);
+    // 60% -> 20% = 200 gal / 5 gal/day = 40 days
+    assert.equal(summary.daysTo20, 40);
+    assert.equal(summary.targetFillDate, "2026-12-31");
+  });
+
+  it("calculates burn correctly across a delivery entry", () => {
+    const entries = [
+      { id: "1", date: "2026-12-01", kind: "gauge" as const, percent: 50 }, // 250 gal
+      // Used 100 gal down to 150 gal (30%), then delivered 250 gal up to 400 gal (80%)
+      { id: "2", date: "2026-12-11", kind: "delivery" as const, percent: 80, gallons: 250, pricePerGallon: 3.0 },
+    ];
+    const summary = analyzePropane(
+      { tankCapacity: 500, defaultPricePerGallon: 3.25 },
+      entries,
+      {},
+      "2026-12-11",
+    );
+    assert.equal(summary.totalGallonsUsed, 100);
+    assert.equal(summary.galPerDay, 10);
+    assert.equal(summary.thisMonthSpend, 750);
+  });
+});
+
+describe("40-lb Cylinder Exchange calculations", () => {
+  it("computes effective $/gal, avg days/tank, monthly pace, and 4+/mo upgrade nudge", () => {
+    assert.equal(CYLINDER_40LB_GALLONS, 9.4);
+    const swaps = [
+      { id: "c1", date: "2026-12-01", count: 1, pricePerTank: 76.95 },
+      { id: "c2", date: "2026-12-08", count: 1, pricePerTank: 76.95 },
+      { id: "c3", date: "2026-12-15", count: 1, pricePerTank: 76.95 },
+      { id: "c4", date: "2026-12-22", count: 1, pricePerTank: 76.95 },
+    ];
+    const summary = analyzeCylinder({ swapPrice: 76.95 }, swaps, {}, "2026-12-22");
+    assert.equal(summary.avgDaysPerTank, 7);
+    assert.equal(summary.tanksThisMonth, 4);
+    assert.equal(summary.tanksPerWeek, 1);
+    assert.equal(summary.monthlyPace, 4.3);
+    assert.equal(summary.effectivePricePerGallon, 8.19);
+    assert.equal(summary.estimatedNextSwapDate, "2026-12-29");
+    assert.equal(summary.showUpgradeNudge, true);
+  });
+
+  it("does not trigger upgrade nudge for light seasonal use", () => {
+    const swaps = [
+      { id: "c1", date: "2026-11-01", count: 1, pricePerTank: 76.95 },
+      { id: "c2", date: "2026-12-01", count: 1, pricePerTank: 76.95 },
+    ];
+    const summary = analyzeCylinder({ swapPrice: 76.95 }, swaps, {}, "2026-12-10");
+    assert.equal(summary.avgDaysPerTank, 30);
+    assert.equal(summary.monthlyPace, 1);
+    assert.equal(summary.showUpgradeNudge, false);
+  });
+});
+
+describe("Natural Gas Meter calculations", () => {
+  it("computes CCF delta, therm conversion, projected 30-day bill, and lower-reading guard", () => {
+    const readings = [
+      { id: "n1", date: "2026-12-01", reading: 1000 },
+      { id: "n2", date: "2026-12-11", reading: 1040 }, // +40 CCF in 10d = 4 CCF/day
+      { id: "n3", date: "2026-12-21", reading: 1080 }, // +40 CCF in 10d = 4 CCF/day
+    ];
+    const summary = analyzeNaturalGas(
+      { unit: "CCF", thermFactor: 1.037, ratePerUnit: 1.45, baseCharge: 12 },
+      readings,
+      {},
+      "2026-12-21",
+    );
+    assert.equal(summary.usageSinceLast, 40);
+    assert.equal(summary.thermsSinceLast, 41.5);
+    assert.equal(summary.unitsPerDay, 4);
+    assert.equal(summary.thisMonthUnits, 80);
+    // 80 * 1.45 = 116, + $12 base = $128
+    assert.equal(summary.estimatedBillSoFar, 128);
+    // 4 * 30 * 1.45 + 12 = 174 + 12 = 186
+    assert.equal(summary.projected30DayBill, 186);
+
+    const checkLow = isLowerThanPriorReading(readings, "2026-12-25", 1075);
+    assert.equal(checkLow.isLower, true);
+    assert.equal(checkLow.priorReading, 1080);
+
+    const checkOk = isLowerThanPriorReading(readings, "2026-12-25", 1095);
+    assert.equal(checkOk.isLower, false);
+  });
+});
+
+describe("Mild-weather usage-spike safety alert", () => {
+  it("flags >40% jump when weather stayed mild", () => {
+    const points: ChartPoint[] = [
+      { id: "1", date: "2026-11-15", label: "Nov 15", value: 20, dailyRate: 2.0, cost: 64, avgTempF: 58, detail: "" },
+      { id: "2", date: "2026-11-25", label: "Nov 25", value: 20, dailyRate: 2.0, cost: 64, avgTempF: 56, detail: "" },
+      { id: "3", date: "2026-12-05", label: "Dec 5", value: 36, dailyRate: 3.6, cost: 115, avgTempF: 60, detail: "" },
+    ];
+    const alert = checkMildWeatherSpike(points, "gal/day");
+    assert.ok(alert);
+    assert.equal(alert.percentIncrease, 80);
+    assert.equal(alert.recentAvgTempF, 60);
+  });
+
+  it("does NOT flag a jump caused by a genuine cold snap", () => {
+    const points: ChartPoint[] = [
+      { id: "1", date: "2026-11-15", label: "Nov 15", value: 20, dailyRate: 2.0, cost: 64, avgTempF: 62, detail: "" },
+      { id: "2", date: "2026-11-25", label: "Nov 25", value: 45, dailyRate: 4.5, cost: 144, avgTempF: 36, detail: "" },
+    ];
+    const alert = checkMildWeatherSpike(points, "gal/day");
+    assert.equal(alert, null);
+  });
+
+  it("integrates weather dates into propane summary", () => {
+    const weather = makeWeather([
+      ["2026-12-02", 62],
+      ["2026-12-03", 62],
+      ["2026-12-12", 64],
+      ["2026-12-13", 64],
+    ]);
+    const entries = [
+      { id: "1", date: "2026-12-01", kind: "gauge" as const, percent: 80 },
+      { id: "2", date: "2026-12-10", kind: "gauge" as const, percent: 76 }, // 20 gal / 9d = 2.22 gal/day
+      { id: "3", date: "2026-12-19", kind: "gauge" as const, percent: 66 }, // 50 gal / 9d = 5.56 gal/day
+    ];
+    const summary = analyzePropane(
+      { tankCapacity: 500, defaultPricePerGallon: 3.2 },
+      entries,
+      weather,
+      "2026-12-19",
+    );
+    assert.ok(summary.mildWeatherAlert);
+    assert.ok(summary.mildWeatherAlert.percentIncrease >= 100);
+  });
+});
+
+describe("Storage, JSON export/import, and sample data", () => {
+  it("persists to localStorage and round-trips JSON export/import cleanly", () => {
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    };
+
+    const { state: sample } = buildSampleData("propane", "2026-12-26");
+    assert.equal(sample.sampleLoaded, true);
+    assert.ok(sample.propaneEntries.length >= 4);
+    assert.ok(sample.cylinderSwaps.length >= 4);
+    assert.ok(sample.meterReadings.length >= 4);
+
+    saveState(sample);
+    const loaded = loadState();
+    assert.equal(loaded.homeName, sample.homeName);
+    assert.equal(loaded.propaneEntries.length, sample.propaneEntries.length);
+
+    const exported = exportStateJson(loaded);
+    const reimported = importStateJson(exported);
+    assert.ok(reimported);
+    assert.equal(reimported.zip, "28425");
+    assert.equal(reimported.cylinderSwaps.length, sample.cylinderSwaps.length);
+
+    // Invalid JSON rejected gracefully
+    assert.equal(importStateJson("not json"), null);
+    assert.equal(importStateJson("{}"), null);
+
+    // Clear back to default
+    const fresh = createDefaultState();
+    saveState(fresh);
+    assert.equal(loadState().propaneEntries.length, 0);
+  });
+});

@@ -1,0 +1,42 @@
+{
+  "name": "GasTrack — Homeowner Gas Usage & Cost Tracker",
+  "short_name": "GasTrack",
+  "description": "Track propane tank fills, 40-lb cylinder exchanges, or natural gas meter readings with local weather context and Honeywell smart meter guide. Essential Gas Services, Burgaw NC.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#efe9df",
+  "theme_color": "#0a1f44",
+  "categories": [
+    "utilities",
+    "lifestyle",
+    "finance"
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
