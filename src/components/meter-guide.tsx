@@ -59,23 +59,23 @@ function HoneywellSmartMeterSvg() {
   );
 }
 
-/** Custom EGS vector diagram of a classic 4-dial residential gas meter reading 4-2-6-5. */
+/** Custom EGS vector diagram of a classic 4-dial residential gas meter reading 4-2-6-5, read right to left. */
 function ClassicFourDialSvg() {
   const dials = [
-    { label: "1000s", val: 4, cw: false, angle: -120 },
-    { label: "100s", val: 2, cw: true, angle: 78 },
-    { label: "10s", val: 6, cw: false, angle: 145 },
-    { label: "1s", val: 5, cw: true, angle: 185 },
+    { label: "1000s", val: 4, cw: false, angle: -120, order: 4 },
+    { label: "100s", val: 2, cw: true, angle: 78, order: 3 },
+    { label: "10s", val: 6, cw: false, angle: 145, order: 2 },
+    { label: "1s", val: 5, cw: true, angle: 185, order: 1 },
   ];
 
   return (
     <svg
-      viewBox="0 0 360 132"
+      viewBox="0 0 360 168"
       className="h-auto w-full max-w-[360px]"
       role="img"
-      aria-label="Diagram of a classic 4-dial gas meter reading 4 2 6 5"
+      aria-label="Diagram of a classic 4-dial gas meter reading 4265, read from right to left starting at the rightmost dial"
     >
-      <rect x="4" y="6" width="352" height="120" rx="14" fill="#f8f4ec" stroke="#0a1f44" strokeWidth="2.5" />
+      <rect x="4" y="6" width="352" height="156" rx="14" fill="#f8f4ec" stroke="#0a1f44" strokeWidth="2.5" />
       {dials.map((d, i) => {
         const cx = 52 + i * 85;
         const cy = 58;
@@ -111,9 +111,15 @@ function ClassicFourDialSvg() {
             <text x={cx} y={111} textAnchor="middle" fontSize="13" fontWeight="800" fill="#f8f4ec">
               {d.val}
             </text>
+            <text x={cx} y={136} textAnchor="middle" fontSize="11" fontWeight="800" fill="#9a5008">
+              {d.order === 1 ? "1st" : d.order === 2 ? "2nd" : d.order === 3 ? "3rd" : "4th"}
+            </text>
           </g>
         );
       })}
+      <text x="180" y="154" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0a1f44">
+        Start at the right (1st), then read toward the left · reading 4265
+      </text>
     </svg>
   );
 }
@@ -220,15 +226,18 @@ export function MeterGuide({ onClose, embedded = false }: MeterGuideProps) {
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
                 <span>
-                  <strong>Read from left to right.</strong> Notice that neighboring dials spin in
-                  opposite directions (clockwise, then counter-clockwise).
+                  <strong>Read from right to left</strong>, starting with the rightmost dial and
+                  writing your digits from right to left. Neighboring dials spin in opposite
+                  directions (clockwise, then counter-clockwise).
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
                 <span>
-                  <strong>Between two numbers? Always pick the smaller one.</strong> (Example:
-                  between 6 and 7, write 6. Between 9 and 0, write 9.)
+                  <strong>If a pointer looks close to a number, check the dial to its right.</strong>{" "}
+                  The dial to the right has to pass 0 before the dial to its left has officially
+                  reached the next number. If the right dial hasn&apos;t passed 0 yet, use the lower
+                  number.
                 </span>
               </li>
               <li className="flex items-start gap-2">
